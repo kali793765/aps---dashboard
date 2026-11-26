@@ -29,6 +29,12 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--cream);min-
 .topbar-right{display:flex;gap:8px;align-items:center;}
 .live-badge{display:flex;align-items:center;gap:7px;padding:6px 14px;border-radius:999px;background:rgba(76,175,116,0.12);border:1px solid rgba(76,175,116,0.25);font-size:12px;font-weight:500;color:var(--active);}
 .live-dot{width:7px;height:7px;border-radius:50%;background:var(--active);box-shadow:0 0 0 3px rgba(76,175,116,0.2);animation:pulse 2s infinite;}
+.live-badge.loading{color:var(--blue);background:rgba(136,168,232,0.12);border-color:rgba(136,168,232,0.25);}
+.live-badge.loading .live-dot{background:var(--blue);box-shadow:none;}
+.live-badge.error{color:var(--danger);background:rgba(224,92,92,0.12);border-color:rgba(224,92,92,0.25);}
+.live-badge.error .live-dot{background:var(--danger);box-shadow:none;animation:none;}
+.live-badge.partial{color:var(--warm);background:rgba(232,168,76,0.12);border-color:rgba(232,168,76,0.25);}
+.live-badge.partial .live-dot{background:var(--warm);box-shadow:none;animation:none;}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 3px rgba(76,175,116,0.2);}50%{box-shadow:0 0 0 6px rgba(76,175,116,0.06);}}
 .date-chip{padding:6px 14px;border-radius:8px;background:var(--card);border:1px solid var(--border);font-size:12px;color:var(--muted);}
 .btn{padding:8px 16px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;border:none;font-family:'Inter',sans-serif;transition:all 0.15s;}
@@ -63,6 +69,7 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--cream);min-
 .card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;}
 .card-title{font-family:'Space Grotesk',sans-serif;font-size:14px;font-weight:600;}
 .card-action{font-size:11px;color:var(--gl);cursor:pointer;letter-spacing:0.06em;text-transform:uppercase;text-decoration:none;}
+.source-status{font-size:10px;color:var(--dim);margin:-10px 0 12px;min-height:14px;}
 
 /* PROJECT LIST */
 .project-list{display:flex;flex-direction:column;gap:10px;}
@@ -164,21 +171,21 @@ input:focus{border-color:rgba(111,174,125,0.4);}
     </div>
   </div>
   <div class="topbar-right">
-    <button class="btn btn-edit" onclick="openEdit()">✏️ Update Numbers</button>
-    <div class="live-badge"><span class="live-dot"></span> Live & Operational</div>
+    <button class="btn btn-outline" id="refresh-dashboard" onclick="refreshDashboard()">↻ Refresh</button>
+    <div class="live-badge loading" id="dashboard-state"><span class="live-dot"></span> Loading SharePoint</div>
     <div class="date-chip" id="datechip">—</div>
   </div>
 </div>
 
 <div class="sync-bar syncing" id="sync-bar">
-  ⟳ Attempting SharePoint sync...
+  <span id="sync-message">Loading business records from SharePoint…</span>
 </div>
 
 <div class="main">
   <div class="section-label">At a Glance</div>
   <div class="kpi-row">
     <div class="kpi-card" style="--accent:#4caf74">
-      <div class="kpi-label">Active Projects</div>
+      <div class="kpi-label">Total Projects</div>
       <div class="kpi-value" id="kpi-projects">— <span class="unit">projects</span></div>
       <div class="kpi-sub" id="kpi-projects-sub">Loading...</div>
     </div>
@@ -188,12 +195,12 @@ input:focus{border-color:rgba(111,174,125,0.4);}
       <div class="kpi-sub" id="kpi-warm-sub">Loading...</div>
     </div>
     <div class="kpi-card" style="--accent:#6fae7d">
-      <div class="kpi-label">Revenue (KES)</div>
+      <div class="kpi-label">Total Invoiced</div>
       <div class="kpi-value" id="kpi-revenue">— <span class="unit">KES</span></div>
-      <div class="kpi-sub" id="kpi-rev-sub">Completed jobs only</div>
+      <div class="kpi-sub" id="kpi-rev-sub">From APS Invoices</div>
     </div>
     <div class="kpi-card" style="--accent:#88a8e8">
-      <div class="kpi-label">Active Clients</div>
+      <div class="kpi-label">Total Clients</div>
       <div class="kpi-value" id="kpi-clients">— <span class="unit">clients</span></div>
       <div class="kpi-sub" id="kpi-clients-sub">Loading...</div>
     </div>
@@ -210,6 +217,7 @@ input:focus{border-color:rgba(111,174,125,0.4);}
       <div class="project-list" id="project-list">
         <div style="color:var(--dim);font-size:12px;text-align:center;padding:20px">Loading projects...</div>
       </div>
+      <div class="source-status" id="projects-state">Loading APS PROJECT REGISTRY…</div>
     </div>
 
     <div class="card">
@@ -218,40 +226,43 @@ input:focus{border-color:rgba(111,174,125,0.4);}
         <a class="card-action" href="https://audiopinesolutions902.sharepoint.com/sites/APSControlHub/SitePages/Finance.aspx" target="_top">Finance page →</a>
       </div>
       <div class="fin-grid">
-        <div class="fin-item"><div class="fin-label">Revenue Earned</div><div class="fin-val green" id="fin-earned">KES —</div><div class="fin-note">Completed jobs</div></div>
-        <div class="fin-item"><div class="fin-label">Collected</div><div class="fin-val green" id="fin-collected">KES —</div><div class="fin-note">Amount received</div></div>
-        <div class="fin-item"><div class="fin-label">Outstanding</div><div class="fin-val warn" id="fin-outstanding">KES —</div><div class="fin-note">Awaiting payment</div></div>
-        <div class="fin-item"><div class="fin-label">Active Clients</div><div class="fin-val" id="fin-active">—</div><div class="fin-note">Currently engaged</div></div>
+        <div class="fin-item"><div class="fin-label">Total Invoiced</div><div class="fin-val green" id="fin-invoiced">KES —</div><div class="fin-note">APS Invoices totals</div></div>
+        <div class="fin-item"><div class="fin-label">Paid Recorded</div><div class="fin-val green" id="fin-collected">KES —</div><div class="fin-note" id="paid-coverage">Recorded payment entries</div></div>
+        <div class="fin-item"><div class="fin-label">Outstanding</div><div class="fin-val warn" id="fin-outstanding">KES —</div><div class="fin-note">Only when payment data is complete</div></div>
+        <div class="fin-item"><div class="fin-label">Invoices</div><div class="fin-val" id="fin-invoice-count">—</div><div class="fin-note" id="invoice-count-note">APS Invoices list</div></div>
       </div>
       <div style="margin-top:10px;">
         <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--dim);margin-bottom:5px;">
-          <span>Revenue vs Pipeline</span><span id="rev-pct">0%</span>
+          <span>Recorded payments / Invoiced</span><span id="rev-pct">—</span>
         </div>
         <div class="rev-bar-bg"><div class="rev-bar-fill" id="rev-bar" style="width:0%"></div></div>
       </div>
+      <div class="source-status" id="invoices-state">Loading APS Invoices…</div>
     </div>
 
     <div class="card">
       <div class="card-header">
         <div class="card-title">Today's Focus</div>
-        <a class="card-action" href="https://tasks.office.com" target="_top">Planner →</a>
+        <a class="card-action" href="https://tasks.office.com" target="_top">Open Planner →</a>
       </div>
       <div class="task-list" id="taskList">
-        <div class="task-item" onclick="toggleTask(this)">
-          <div class="task-check"></div>
-          <div><div class="task-text">Review APS Core milestones</div><div class="task-meta"><span class="task-tag">APS Core</span><span class="task-priority high">High</span></div></div>
-        </div>
-        <div class="task-item" onclick="toggleTask(this)">
-          <div class="task-check"></div>
-          <div><div class="task-text">Follow up — Omoka proposal</div><div class="task-meta"><span class="task-tag">Omoka</span><span class="task-priority high">High</span></div></div>
-        </div>
-        <div class="task-item" onclick="toggleTask(this)">
-          <div class="task-check"></div>
-          <div><div class="task-text">Schedule Fulgents Post scope meeting</div><div class="task-meta"><span class="task-tag">Fulgents Post</span><span class="task-priority">Normal</span></div></div>
-        </div>
+        <div class="task-item" style="cursor:default"><div class="task-text">No central task list is connected. Tasks added here exist only until this page is refreshed.</div></div>
       </div>
+      <div class="source-status">Planner opens separately; this dashboard does not synchronize with Planner or APS Weekly Command Center.</div>
       <button class="add-task-btn" onclick="addTask()">+ Add task</button>
     </div>
+  </div>
+
+  <div class="section-label">Quotation Pipeline</div>
+  <div class="card" style="margin-bottom:22px">
+    <div class="card-header"><div class="card-title">Quotation Status</div><a class="card-action" href="https://audiopinesolutions902.sharepoint.com/sites/APSControlHub/SitePages/Finance.aspx" target="_top">Open Finance →</a></div>
+    <div class="fin-grid">
+      <div class="fin-item"><div class="fin-label">Total</div><div class="fin-val" id="quote-total">—</div></div>
+      <div class="fin-item"><div class="fin-label">Draft · Sent</div><div class="fin-val" id="quote-open">—</div></div>
+      <div class="fin-item"><div class="fin-label">Accepted · Declined</div><div class="fin-val" id="quote-decisions">—</div></div>
+      <div class="fin-item"><div class="fin-label">Expired · Invoiced</div><div class="fin-val" id="quote-closed">—</div></div>
+    </div>
+    <div class="source-status" id="quotations-state">Loading APS Quotations…</div>
   </div>
 
   <div class="section-label">Clients & Growth</div>
@@ -264,6 +275,7 @@ input:focus{border-color:rgba(111,174,125,0.4);}
       <div id="crm-list">
         <div style="color:var(--dim);font-size:12px;text-align:center;padding:20px">Loading clients...</div>
       </div>
+      <div class="source-status" id="clients-state">Loading APS Client Database…</div>
     </div>
     <div class="card">
       <div class="card-header">
@@ -283,213 +295,149 @@ input:focus{border-color:rgba(111,174,125,0.4);}
   </div>
 </div>
 
-<!-- MANUAL EDIT MODAL -->
-<div class="overlay" id="edit-modal">
-  <div class="modal">
-    <div class="modal-title">✏️ Update Dashboard Numbers <button class="modal-close" onclick="closeEdit()">×</button></div>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:4px">Use this when SharePoint sync isn't available. Numbers save automatically.</div>
-    <label>Active Projects</label><input type="number" id="m-projects" placeholder="e.g. 1">
-    <label>Warm Pipeline (leads)</label><input type="number" id="m-warm" placeholder="e.g. 3">
-    <label>Revenue Earned — KES (completed jobs only)</label><input type="number" id="m-revenue" placeholder="e.g. 220900">
-    <label>Amount Collected — KES</label><input type="number" id="m-collected" placeholder="e.g. 80500">
-    <label>Active Clients</label><input type="number" id="m-clients" placeholder="e.g. 2">
-    <label>Outstanding Balance — KES</label><input type="number" id="m-outstanding" placeholder="e.g. 140400">
-    <div class="modal-footer">
-      <button class="btn btn-outline" onclick="closeEdit()">Cancel</button>
-      <button class="btn btn-green" onclick="saveManual()">Save & Update Dashboard</button>
-    </div>
-  </div>
-</div>
-
 <script>
 const SITE = 'https://audiopinesolutions902.sharepoint.com/sites/APSControlHub';
-const fmt = n => (parseFloat(n)||0).toLocaleString('en-KE');
+const fmt = n => Number(n||0).toLocaleString('en-KE',{maximumFractionDigits:2});
+const LIST={clients:'APS Client Database',projects:'APS PROJECT REGISTRY',quotations:'APS Quotations',invoices:'APS Invoices'};
+const REFRESH_MS=300000;
+let refreshInFlight=false,lastUpdated=null,refreshTimer=null;
 
-// Date
-document.getElementById('datechip').textContent =
-  new Date().toLocaleDateString('en-GB', {weekday:'short',year:'numeric',month:'short',day:'numeric'});
+document.getElementById('datechip').textContent=new Date().toLocaleDateString('en-GB',{weekday:'short',year:'numeric',month:'short',day:'numeric'});
+function setHtml(id,value){const el=document.getElementById(id);if(el)el.innerHTML=value;}
+function setText(id,value){const el=document.getElementById(id);if(el)el.textContent=value;}
+function setSyncBar(type,msg){const bar=document.getElementById('sync-bar');bar.className='sync-bar '+type;setText('sync-message',msg);}
+function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+function statusValue(value){return String(value??'').trim().toLowerCase();}
+function listApi(title){return SITE+"/_api/web/lists/getbytitle('"+title.replace(/'/g,"''")+"')";}
 
-function set(id,v){const e=document.getElementById(id);if(e)e.innerHTML=v;}
-function setSyncBar(type,msg){const b=document.getElementById('sync-bar');b.className='sync-bar '+type;b.textContent=msg;}
-
-// Manual data storage
-let manualData = JSON.parse(localStorage.getItem('aps_dash_manual')||'{}');
-
-function applyManualData(d){
-  if(d.projects!==undefined) set('kpi-projects', d.projects+' <span class="unit">projects</span>');
-  if(d.warm!==undefined) set('kpi-warm', d.warm+' <span class="unit">leads</span>');
-  if(d.revenue!==undefined){
-    set('kpi-revenue', 'KES '+fmt(d.revenue)+' <span class="unit">earned</span>');
-    set('fin-earned', 'KES '+fmt(d.revenue));
+async function spJson(url){
+  const response=await fetch(url,{credentials:'include',headers:{Accept:'application/json;odata=verbose'}});
+  if(!response.ok){const message=await response.text();const error=new Error('SharePoint '+response.status+': '+message);error.status=response.status;throw error;}
+  return response.status===204?null:response.json();
+}
+async function getAllPages(url){
+  const rows=[],seenPages=new Set(),seenItems=new Set();let next=url;
+  while(next){
+    if(seenPages.has(next))throw new Error('SharePoint returned a repeated continuation URL.');seenPages.add(next);
+    const page=await spJson(next),items=page?.d?.results||[];
+    for(const item of items){const key=item.Id!==undefined?String(item.Id):JSON.stringify(item);if(seenItems.has(key))continue;seenItems.add(key);rows.push(item);}
+    next=page?.d?.__next||'';
   }
-  if(d.clients!==undefined){
-    set('kpi-clients', d.clients+' <span class="unit">clients</span>');
-    set('fin-active', d.clients);
-  }
-  if(d.collected!==undefined) set('fin-collected','KES '+fmt(d.collected));
-  if(d.outstanding!==undefined) set('fin-outstanding','KES '+fmt(d.outstanding));
-  // Revenue bar
-  if(d.revenue && d.collected){
-    const pct = Math.min(Math.round(d.collected/d.revenue*100),100);
-    set('rev-pct', pct+'%');
-    const b=document.getElementById('rev-bar'); if(b) b.style.width=pct+'%';
-  }
+  return rows;
+}
+async function getListItems(title,fields){return getAllPages(listApi(title)+'/items?$select='+encodeURIComponent(fields.join(','))+'&$top=500');}
+function setSourceState(id,type,message){const el=document.getElementById(id);if(el){el.textContent=message;el.className='source-status'+(type==='error'?' error':'');}}
+function setBadge(type,label){const el=document.getElementById('dashboard-state');if(el){el.className='live-badge '+type;el.innerHTML='<span class="live-dot"></span> '+escapeHtml(label);}}
+function numberField(record,key){if(!key||record[key]===null||record[key]===undefined||String(record[key]).trim()==='')return null;const value=Number(record[key]);return Number.isFinite(value)?value:null;}
+function parsePayload(value){try{const parsed=typeof value==='string'?JSON.parse(value||'{}'):value;return parsed&&typeof parsed==='object'?parsed:null;}catch(_){return null;}}
+
+function loadClients(){return getListItems(LIST.clients,['Id','Title','Status','ClientType','Created']);}
+async function discoverProjectFields(){
+  const fields=await getAllPages(listApi(LIST.projects)+"/fields?$select=InternalName,Title,TypeAsString,Hidden&$top=500");
+  const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const choose=candidates=>fields.find(f=>!f.Hidden&&candidates.includes(norm(f.InternalName)))||fields.find(f=>!f.Hidden&&candidates.includes(norm(f.Title)));
+  return {status:choose(['status','status0','projectstatus','projectstate','state']),phase:choose(['phase','projectphase'])};
+}
+async function loadProjects(){
+  const columns=await discoverProjectFields(),fields=['Id','Title','Created'];
+  [columns.status,columns.phase].forEach(f=>{if(f&&!fields.includes(f.InternalName))fields.push(f.InternalName);});
+  return {rows:await getListItems(LIST.projects,fields),columns};
+}
+function loadQuotations(){return getListItems(LIST.quotations,['Id','Title','Payload','LegacyKey','Created']);}
+function loadInvoices(){return getListItems(LIST.invoices,['Id','Title','InvoiceNumber','QuoteKey','Total','Payload','Created']);}
+
+function renderClients(clients){
+  const active=clients.filter(c=>statusValue(c.Status)==='active'),warm=clients.filter(c=>statusValue(c.Status)==='warm');
+  setHtml('kpi-clients',clients.length+' <span class="unit">clients</span>');setText('kpi-clients-sub',active.length+' active · '+warm.length+' warm');
+  setHtml('kpi-warm',warm.length+' <span class="unit">leads</span>');setText('kpi-warm-sub',warm.slice(0,3).map(c=>c.Title||'Unnamed client').join(', ')||'No warm leads');
+  const snapshot=[...active,...warm].slice(0,4),list=document.getElementById('crm-list');
+  if(!snapshot.length){list.innerHTML='<div class="source-status">No active or warm clients available.</div>';return;}
+  const colors={active:'rgba(76,175,116,0.15);color:#4caf74',warm:'rgba(232,168,76,0.15);color:#e8a84c'};
+  list.innerHTML=snapshot.map(c=>{const name=c.Title||'Unnamed client',stage=c.Status||'—',initials=name.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();return '<div class="client-item"><div class="avatar" style="background:'+(colors[statusValue(stage)]||'rgba(199,214,207,0.1);color:var(--muted)')+'">'+escapeHtml(initials)+'</div><div style="flex:1"><div class="client-name">'+escapeHtml(name)+'</div><div class="client-type">'+escapeHtml(c.ClientType||'—')+'</div></div><div class="client-stage">'+escapeHtml(stage)+'</div></div>';}).join('');
 }
 
-function openEdit(){
-  document.getElementById('m-projects').value=manualData.projects||'';
-  document.getElementById('m-warm').value=manualData.warm||'';
-  document.getElementById('m-revenue').value=manualData.revenue||'';
-  document.getElementById('m-collected').value=manualData.collected||'';
-  document.getElementById('m-clients').value=manualData.clients||'';
-  document.getElementById('m-outstanding').value=manualData.outstanding||'';
-  document.getElementById('edit-modal').classList.add('open');
+function projectStateCounts(projects,key){
+  if(!key)return null;
+  return {active:projects.filter(p=>{const s=statusValue(p[key]);return (s==='active'||s.includes('in progress'))&&!s.includes('inactive');}).length,completed:projects.filter(p=>{const s=statusValue(p[key]);return s==='completed'||s==='complete';}).length};
 }
-function closeEdit(){document.getElementById('edit-modal').classList.remove('open');}
-function saveManual(){
-  manualData={
-    projects: document.getElementById('m-projects').value,
-    warm: document.getElementById('m-warm').value,
-    revenue: document.getElementById('m-revenue').value,
-    collected: document.getElementById('m-collected').value,
-    clients: document.getElementById('m-clients').value,
-    outstanding: document.getElementById('m-outstanding').value,
-  };
-  localStorage.setItem('aps_dash_manual', JSON.stringify(manualData));
-  applyManualData(manualData);
-  setSyncBar('manual','✏️ Manual data — last updated '+new Date().toLocaleTimeString());
-  closeEdit();
+function renderProjects(data){
+  const projects=data.rows,columns=data.columns,statusKey=columns.status?.InternalName,phaseKey=columns.phase?.InternalName,counts=projectStateCounts(projects,statusKey);
+  setHtml('kpi-projects',projects.length+' <span class="unit">projects</span>');
+  setText('kpi-projects-sub',counts?counts.active+' active · '+counts.completed+' completed':'Status field unavailable in APS PROJECT REGISTRY');
+  const list=document.getElementById('project-list');
+  if(!projects.length)list.innerHTML='<div class="source-status">No project records available.</div>';
+  else list.innerHTML=projects.slice(0,4).map(p=>{const status=statusKey?p[statusKey]||'—':'Status unavailable',phase=phaseKey?p[phaseKey]||'—':'—',lower=statusValue(status),badge=lower.includes('active')&&!lower.includes('inactive')?'badge-active':lower.includes('complete')?'badge-phase':'badge-dormant';return '<div class="project-item"><div class="proj-top"><div><div class="proj-name">'+escapeHtml(p.Title||('Project '+p.Id))+'</div><div class="proj-cat">'+escapeHtml(phase)+'</div></div><div class="badges"><span class="badge '+badge+'">'+escapeHtml(status)+'</span></div></div></div>';}).join('')+(projects.length>4?'<div class="source-status">+'+(projects.length-4)+' more projects</div>':'');
+  return counts;
 }
 
-// Apply saved manual data immediately
-if(Object.keys(manualData).length) applyManualData(manualData);
+function quotationKey(record,payload){return String(payload?.id||record.LegacyKey||record.Id||'');}
+function renderQuotations(quotes,invoices,invoicesAvailable){
+  const converted=new Set(invoices.map(i=>String(i.QuoteKey||'')).filter(Boolean)),count={total:quotes.length,draft:0,sent:0,accepted:0,declined:0,expired:0,invoiced:0,unknown:0};
+  for(const record of quotes){const p=parsePayload(record.Payload),status=statusValue(p?.status);if(status==='draft')count.draft++;else if(status==='sent')count.sent++;else if(status==='accepted')count.accepted++;else if(status==='declined')count.declined++;else if(status==='expired')count.expired++;else count.unknown++;if(p?.conversionStatus==='Invoiced'||(invoicesAvailable&&converted.has(quotationKey(record,p))))count.invoiced++;}
+  setText('quote-total',count.total);setText('quote-open',count.draft+' · '+count.sent);setText('quote-decisions',count.accepted+' · '+count.declined);setText('quote-closed',count.expired+' · '+(invoicesAvailable?count.invoiced:'Unavailable'));
+  return count;
+}
 
-// Try SharePoint sync
-async function syncFromSharePoint(){
+function interpretInvoicePayment(payload,total){
+  const invoiceTotal=Number(total);
+  if(!Number.isFinite(invoiceTotal)||invoiceTotal<=0)return{status:'unknown',amount:null,complete:false,reason:'Invoice total is missing or invalid.'};
+  if(!Array.isArray(payload?.paymentMethods))return{status:'unknown',amount:null,complete:false,reason:'Payment entries are missing or malformed.'};
+  let paid=0;
+  for(const entry of payload.paymentMethods){
+    if(!entry||!['number','string'].includes(typeof entry.amt)||String(entry.amt).trim()==='')return{status:'unknown',amount:null,complete:false,reason:'A payment entry has no valid numeric amount.'};
+    const value=Number(entry.amt);if(!Number.isFinite(value)||value<0)return{status:'unknown',amount:null,complete:false,reason:'A payment amount is invalid.'};paid+=value;if(!Number.isFinite(paid))return{status:'unknown',amount:null,complete:false,reason:'Payment amounts exceed the supported numeric range.'};
+  }
+  return{status:paid===0?'unpaid':paid>=invoiceTotal?'paid':'partially paid',amount:paid,complete:true,reason:''};
+}
+function calculateFinance(invoices){
+  const totals=invoices.map(i=>numberField(i,'Total')),invoiced=totals.every(v=>v!==null)?totals.reduce((s,v)=>s+v,0):null;
+  const payments=invoices.map((i,index)=>interpretInvoicePayment(parsePayload(i.Payload),totals[index])),known=payments.filter(p=>p.complete),paid=known.reduce((s,p)=>s+p.amount,0),statusCounts={paid:0,partial:0,unpaid:0,unknown:0};
+  payments.forEach(p=>{if(!p.complete)statusCounts.unknown++;else if(p.status==='paid')statusCounts.paid++;else if(p.status==='partially paid')statusCounts.partial++;else statusCounts.unpaid++;});
+  const paymentDataComplete=payments.every(p=>p.complete),outstanding=invoiced!==null&&paymentDataComplete?invoices.reduce((s,invoice,index)=>s+Math.max(0,totals[index]-payments[index].amount),0):null;
+  return {invoiceCount:invoices.length,invoiced,paidRecorded:known.length?paid:(invoices.length?null:0),paymentCoverage:known.length,paymentDataComplete,outstanding,statusCounts};
+}
+function renderFinance(invoices){
+  const f=calculateFinance(invoices),money=v=>v===null?'Unavailable':'KES '+fmt(v);
+  setHtml('kpi-revenue',(f.invoiced===null?'—':fmt(f.invoiced))+' <span class="unit">KES</span>');setText('kpi-rev-sub',f.invoiced===null?'Some invoice totals are missing':f.invoiceCount+' invoice'+(f.invoiceCount===1?'':'s'));
+  setText('fin-invoiced',money(f.invoiced));setText('fin-collected',money(f.paidRecorded));setText('fin-outstanding',money(f.outstanding));setText('fin-invoice-count',f.invoiceCount);
+  setText('paid-coverage',f.paymentCoverage+' of '+f.invoiceCount+' invoices have recorded payments');setText('invoice-count-note','Paid '+f.statusCounts.paid+' · Part-paid '+f.statusCounts.partial+' · Unpaid '+f.statusCounts.unpaid+' · Unknown '+f.statusCounts.unknown);
+  if(f.invoiced!==null&&f.invoiced>0&&f.paymentDataComplete){const pct=Math.min(100,Math.round((f.paidRecorded/f.invoiced)*100));setText('rev-pct',pct+'%');document.getElementById('rev-bar').style.width=pct+'%';}
+  else{setText('rev-pct','Unavailable');document.getElementById('rev-bar').style.width='0%';}
+  return f;
+}
+
+function renderSourceFailure(source,error){
+  const details={clients:{status:'clients-state',empty:'crm-list',kpis:['kpi-clients','kpi-warm'],subs:['kpi-clients-sub','kpi-warm-sub']},projects:{status:'projects-state',empty:'project-list',kpis:['kpi-projects'],subs:['kpi-projects-sub']},quotations:{status:'quotations-state',empty:null,kpis:['quote-total','quote-open','quote-decisions','quote-closed'],subs:[]},invoices:{status:'invoices-state',empty:null,kpis:['kpi-revenue','fin-invoiced','fin-collected','fin-outstanding','fin-invoice-count','rev-pct'],subs:['kpi-rev-sub','paid-coverage','invoice-count-note']}}[source];
+  setSourceState(details.status,'error','Data unavailable — '+error.message);if(details.empty){const el=document.getElementById(details.empty);if(el)el.innerHTML='<div class="source-status">Data unavailable from SharePoint.</div>';}
+  details.kpis.forEach(id=>setText(id,'Unavailable'));details.subs.forEach(id=>setText(id,'Data unavailable'));if(source==='invoices')document.getElementById('rev-bar').style.width='0%';
+}
+function sourceLoaded(id,count,label){setSourceState(id,'success',count?label+': '+count+' record'+(count===1?'':'s')+' loaded.':label+': no data available.');}
+
+async function refreshDashboard(){
+  if(refreshInFlight)return false;refreshInFlight=true;const button=document.getElementById('refresh-dashboard');if(button)button.disabled=true;
+  setBadge('loading','Refreshing');setSyncBar('syncing','Loading business records from SharePoint…');
   try{
-    setSyncBar('syncing','⟳ Syncing with SharePoint...');
-    const H = {credentials:'include',headers:{'Accept':'application/json;odata=verbose'}};
-
-    // Load clients sequentially with full error handling
-    let clients = [], projects = [];
-    
-    try {
-      const cr = await fetch(`${SITE}/_api/web/lists/getbytitle('APS Client Database')/items?$top=500`, H);
-      if (cr.ok) {
-        const cd = await cr.json();
-        clients = (cd && cd.d && cd.d.results) ? cd.d.results : [];
-      }
-    } catch(ce) { console.warn('Clients fetch error:', ce.message); }
-
-    try {
-      const pr = await fetch(`${SITE}/_api/web/lists/getbytitle('APS PROJECT REGISTRY')/items?$top=500`, H);
-      if (pr.ok) {
-        const pd = await pr.json();
-        projects = (pd && pd.d && pd.d.results) ? pd.d.results : [];
-      }
-    } catch(pe) { console.warn('Projects fetch error:', pe.message); }
-    const projects = projectData.d.results||[];
-
-    // Auto-detect columns
-    const detect = (arr, ...names) => arr.find(k => names.map(n=>n.toLowerCase()).includes(k.toLowerCase())) || names[0];
-    const cKeys = clients.length ? Object.keys(clients[0]) : [];
-    const pKeys = projects.length ? Object.keys(projects[0]) : [];
-    const statusKey = detect(cKeys,'Status','Status0','ClientStatus');
-    const revKey = detect(cKeys,'Revenue','ContractValue','revenue');
-    const paidKey = detect(cKeys,'AmountPaid','Paid','amountpaid');
-    const pStatusKey = detect(pKeys,'Status','Status0','ProjectStatus');
-    const phaseKey = detect(pKeys,'Phase','ProjectPhase','phase');
-
-    const getS = (item,key) => (item[key]||'').toString().toLowerCase().trim();
-    const completed = clients.filter(c=>getS(c,statusKey).includes('complete'));
-    const active = clients.filter(c=>getS(c,statusKey)==='active');
-    const warm = clients.filter(c=>getS(c,statusKey)==='warm');
-    const realClients = [...active,...completed];
-    const activeProjs = projects.filter(p=>getS(p,pStatusKey).includes('active'));
-
-    const revenue = completed.reduce((s,c)=>s+(parseFloat(c[revKey])||0),0);
-    const collected = realClients.reduce((s,c)=>s+(parseFloat(c[paidKey])||0),0);
-    const outstanding = realClients.reduce((s,c)=>s+((parseFloat(c[revKey])||0)-(parseFloat(c[paidKey])||0)),0);
-
-    // Update KPIs
-    set('kpi-projects', activeProjs.length+' <span class="unit">/ '+projects.length+'</span>');
-    set('kpi-projects-sub', activeProjs.map(p=>p.Title).join(', ')||'No active projects');
-    set('kpi-warm', warm.length+' <span class="unit">leads</span>');
-    set('kpi-warm-sub', warm.map(c=>c.Title).slice(0,3).join(', ')||'No warm leads');
-    set('kpi-revenue','KES '+fmt(revenue)+' <span class="unit">earned</span>');
-    set('kpi-rev-sub','From '+completed.length+' completed job'+(completed.length!==1?'s':''));
-    set('kpi-clients',realClients.length+' <span class="unit">clients</span>');
-    set('kpi-clients-sub',active.length+' active · '+completed.length+' completed');
-    set('fin-earned','KES '+fmt(revenue));
-    set('fin-collected','KES '+fmt(collected));
-    set('fin-outstanding','KES '+fmt(outstanding));
-    set('fin-active',active.length);
-    const pct = revenue ? Math.min(Math.round(collected/revenue*100),100) : 0;
-    set('rev-pct',pct+'%');
-    const bar=document.getElementById('rev-bar'); if(bar) bar.style.width=pct+'%';
-
-    // Project list
-    const pList = document.getElementById('project-list');
-    if(pList && projects.length){
-      const sBadge = s => {const u=(s||'').toUpperCase(); return u.includes('ACTIVE')?'badge-active':u.includes('WARM')?'badge-warm':'badge-dormant';};
-      pList.innerHTML = projects.slice(0,4).map(p=>`
-        <div class="project-item">
-          <div class="proj-top">
-            <div><div class="proj-name">${p.Title}</div><div class="proj-cat">${p[phaseKey]||'—'} Phase</div></div>
-            <div class="badges"><span class="badge ${sBadge(p[pStatusKey])}">${p[pStatusKey]||'—'}</span><span class="badge badge-phase">${p[phaseKey]||'—'}</span></div>
-          </div>
-        </div>`).join('') + (projects.length>4?`<div style="font-size:11px;color:var(--dim);padding:6px 0">+${projects.length-4} more</div>`:'');
-    }
-
-    // CRM list
-    const crmList = document.getElementById('crm-list');
-    if(crmList && realClients.length){
-      const avatarColors = {'Active':'rgba(76,175,116,0.15);color:#4caf74','Completed':'rgba(111,174,125,0.15);color:#6fae7d','Warm':'rgba(232,168,76,0.15);color:#e8a84c'};
-      crmList.innerHTML = realClients.slice(0,4).map(c=>{
-        const initials=(c.Title||'?').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
-        const s=c[statusKey]||'';
-        const col=avatarColors[s]||'rgba(199,214,207,0.1);color:var(--muted)';
-        const bal=(parseFloat(c[revKey])||0)-(parseFloat(c[paidKey])||0);
-        return `<div class="client-item">
-          <div class="avatar" style="background:${col}">${initials}</div>
-          <div style="flex:1"><div class="client-name">${c.Title||'—'}</div><div class="client-type">${s}</div></div>
-          <div style="text-align:right"><div class="client-val" style="color:${bal>0?'var(--warm)':'var(--active)}">${bal>0?'KES '+fmt(bal)+' due':'Paid ✓'}</div></div>
-        </div>`;
-      }).join('') + (realClients.length>4?`<div style="font-size:11px;color:var(--dim);padding:6px 0">+${realClients.length-4} more in CRM</div>`:'');
-    } else if(crmList){
-      crmList.innerHTML='<div style="color:var(--dim);font-size:12px;text-align:center;padding:16px">No active clients yet</div>';
-    }
-
-    setSyncBar('success','✅ Synced with SharePoint · '+new Date().toLocaleTimeString());
-
-  } catch(err){
-    console.warn('SP sync failed:',err.message);
-    setSyncBar('manual','⚠️ Auto-sync unavailable · Use "Update Numbers" button to enter data manually');
-    if(Object.keys(manualData).length){
-      applyManualData(manualData);
-    } else {
-      ['kpi-projects','kpi-warm','kpi-revenue','kpi-clients'].forEach(id=>set(id,'—'));
-      set('kpi-projects-sub','Click "Update Numbers" to enter data');
-      set('kpi-warm-sub','');
-      set('kpi-rev-sub','Click "Update Numbers" to enter data');
-      set('kpi-clients-sub','');
-    }
-  }
+    const jobs=[['clients',loadClients],['projects',loadProjects],['quotations',loadQuotations],['invoices',loadInvoices]],settled=await Promise.allSettled(jobs.map(([,load])=>load()));
+    const failed=[];let successful=0;settled.forEach((r,i)=>{if(r.status==='fulfilled')successful++;else failed.push(jobs[i][0]);});
+    if(settled[0].status==='fulfilled'){const rows=settled[0].value;renderClients(rows);sourceLoaded('clients-state',rows.length,'APS Client Database');}else renderSourceFailure('clients',settled[0].reason);
+    if(settled[1].status==='fulfilled'){const data=settled[1].value,counts=renderProjects(data);sourceLoaded('projects-state',data.rows.length,'APS PROJECT REGISTRY');if(!counts)setSourceState('projects-state','partial',data.rows.length+' project records loaded; status totals unavailable because no recognized status field was found.');}else renderSourceFailure('projects',settled[1].reason);
+    if(settled[2].status==='fulfilled'){const rows=settled[2].value;sourceLoaded('quotations-state',rows.length,'APS Quotations');const q=renderQuotations(rows,settled[3].status==='fulfilled'?settled[3].value:[],settled[3].status==='fulfilled');if(q.unknown)setSourceState('quotations-state','partial',rows.length+' quotations loaded; '+q.unknown+' have unrecognized status values.');else if(settled[3].status==='rejected')setSourceState('quotations-state','partial','Quotations loaded; invoice list unavailable, so converted count is incomplete.');}else renderSourceFailure('quotations',settled[2].reason);
+    if(settled[3].status==='fulfilled'){const rows=settled[3].value;renderFinance(rows);sourceLoaded('invoices-state',rows.length,'APS Invoices');}else renderSourceFailure('invoices',settled[3].reason);
+    lastUpdated=new Date();const stamp=lastUpdated.toLocaleTimeString();
+    if(successful===jobs.length){setBadge('success','SharePoint current');setSyncBar('success','All 4 SharePoint sources loaded · Last updated '+stamp);}
+    else if(successful){setBadge('partial','Partial data');setSyncBar('manual',successful+' of 4 sources loaded; unavailable: '+failed.join(', ')+' · Last updated '+stamp);}
+    else{setBadge('error','Data unavailable');setSyncBar('error','SharePoint data unavailable from all sources · Last attempt '+stamp);}
+    return successful>0;
+  }finally{refreshInFlight=false;if(button)button.disabled=false;}
 }
-
+function refreshDashboardNow(){return refreshDashboard();}
 function toggleTask(el){el.classList.toggle('done');}
 function addTask(){
-  const text=prompt('New task:');
-  if(!text) return;
-  const list=document.getElementById('taskList');
-  const item=document.createElement('div');
-  item.className='task-item';
-  item.onclick=function(){toggleTask(this);};
-  item.innerHTML=`<div class="task-check"></div><div><div class="task-text">${text}</div><div class="task-meta"><span class="task-tag">Manual</span></div></div>`;
-  list.appendChild(item);
+  const text=prompt('Add a temporary task for this browser session:');if(!text?.trim())return;
+  const list=document.getElementById('taskList'),item=document.createElement('div'),check=document.createElement('div'),label=document.createElement('div');
+  item.className='task-item';item.addEventListener('click',function(){toggleTask(this);});check.className='task-check';label.className='task-text';label.textContent=text.trim();item.append(check,label);list.appendChild(item);
 }
-
-window.onload = syncFromSharePoint;
+window.onload=()=>{refreshDashboard();refreshTimer=setInterval(()=>{if(!document.hidden)refreshDashboard();},REFRESH_MS);};
 </script>
 </body>
 </html>
